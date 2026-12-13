@@ -33,7 +33,7 @@ export default function SettingsScreen() {
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const { refresh: refreshAppLock } = useAppLock();
+  const { refresh: refreshAppLock, runWithoutLock } = useAppLock();
   const [pinSet, setPinSet] = useState(false);
   const [biometricOn, setBiometricOn] = useState(false);
   const [biometricSupported, setBiometricSupported] = useState(false);
@@ -99,11 +99,13 @@ export default function SettingsScreen() {
       const file = new File(Paths.cache, filename);
       if (file.exists) file.delete();
       file.create();
-      file.write(csv);
+      await file.write(csv);
 
       const available = await Sharing.isAvailableAsync();
       if (available) {
-        await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' });
+        await runWithoutLock(() =>
+          Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' })
+        );
       } else {
         Alert.alert('Exported', `Saved to ${file.uri}`);
       }
@@ -120,7 +122,9 @@ export default function SettingsScreen() {
       const file = await dataExchangeService.createBackupZip();
       const available = await Sharing.isAvailableAsync();
       if (available) {
-        await Sharing.shareAsync(file.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive' });
+        await runWithoutLock(() =>
+          Sharing.shareAsync(file.uri, { mimeType: 'application/zip', UTI: 'public.zip-archive' })
+        );
       } else {
         Alert.alert('Backup created', `Saved to ${file.uri}`);
       }
@@ -132,7 +136,7 @@ export default function SettingsScreen() {
   }
 
   async function restoreFromBackup() {
-    const picked = await DocumentPicker.getDocumentAsync({ type: '*/*' });
+    const picked = await runWithoutLock(() => DocumentPicker.getDocumentAsync({ type: '*/*' }));
     if (picked.canceled || !picked.assets[0]) return;
 
     setBusy('restore');
@@ -154,7 +158,7 @@ export default function SettingsScreen() {
   async function importCSV(kind: ExportKind) {
     // CSV MIME reporting is inconsistent across file providers, so accept any file type here —
     // bad content is caught and reported below rather than silently filtered out of the picker.
-    const picked = await DocumentPicker.getDocumentAsync({ type: '*/*' });
+    const picked = await runWithoutLock(() => DocumentPicker.getDocumentAsync({ type: '*/*' }));
     if (picked.canceled || !picked.assets[0]) return;
 
     setBusy(`import-${kind}`);

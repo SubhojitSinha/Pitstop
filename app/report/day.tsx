@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useSaleService, usePurchaseService } from '@/hooks/useServices';
+import { SearchInput } from '@/components/SearchInput';
 import { formatCurrency } from '@/lib/format';
 import { parseISODate } from '@/lib/periods';
 import type { LedgerRecord } from '@/db/models/Report';
@@ -19,6 +20,7 @@ export default function DayDetailScreen() {
   const accent = tab === 'purchase' ? colors.purchase : colors.sale;
 
   const [records, setRecords] = useState<LedgerRecord[]>([]);
+  const [term, setTerm] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -26,8 +28,10 @@ export default function DayDetailScreen() {
     }, [service, date])
   );
 
-  const totalQty = records.reduce((sum, r) => sum + r.quantity, 0);
-  const totalAmount = records.reduce((sum, r) => sum + r.totalPrice, 0);
+  const needle = term.trim().toLowerCase();
+  const visible = needle ? records.filter((r) => r.productName.toLowerCase().includes(needle)) : records;
+  const totalQty = visible.reduce((sum, r) => sum + r.quantity, 0);
+  const totalAmount = visible.reduce((sum, r) => sum + r.totalPrice, 0);
   const dateLabel = parseISODate(date).toLocaleDateString('en-IN', {
     weekday: 'long',
     day: 'numeric',
@@ -57,18 +61,26 @@ export default function DayDetailScreen() {
         >
           <Text style={{ color: accent, fontSize: 22, fontWeight: '700' }}>{formatCurrency(totalAmount)}</Text>
           <Text style={{ color: colors.inkSoft, fontSize: 12, marginTop: 2 }}>
-            {totalQty} units · {records.length} {records.length === 1 ? 'entry' : 'entries'}
+            {totalQty} units · {visible.length} {visible.length === 1 ? 'entry' : 'entries'}
+            {needle ? ` matching “${term.trim()}”` : ''}
           </Text>
+        </View>
+        <View style={{ marginTop: spacing.md }}>
+          <SearchInput value={term} onChangeText={setTerm} />
         </View>
       </View>
 
       <FlatList
-        data={records}
+        data={visible}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={{ padding: spacing.xl, paddingTop: spacing.md, gap: 10 }}
         ListEmptyComponent={
           <Text style={{ color: colors.inkFaint, fontSize: 13, textAlign: 'center', marginTop: 24 }}>
-            No {tab === 'purchase' ? 'purchases' : 'sales'} recorded on this date.
+            {needle
+              ? `No ${tab === 'purchase' ? 'purchases' : 'sales'} match “${term.trim()}” on this date.`
+              : `No ${tab === 'purchase' ? 'purchases' : 'sales'} recorded on this date.`}
           </Text>
         }
         renderItem={({ item }) => (
