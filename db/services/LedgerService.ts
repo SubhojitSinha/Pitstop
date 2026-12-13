@@ -1,7 +1,7 @@
 import { Database } from '../Database';
 import { Product, ProductRow } from '../models/Product';
 import { PeriodBreakdown, PeriodBucket } from '../models/PeriodStats';
-import { DayTotal, LedgerRecord, MonthTotal, ReportSummary } from '../models/Report';
+import { DayTotal, LedgerRecord, MonthTotal, ProductEntry, ReportSummary, SearchTotals } from '../models/Report';
 import { computePeriodRanges, computeReportRanges, DateRange, generateCalendarDates, MonthBucket } from '@/lib/periods';
 
 /**
@@ -33,6 +33,15 @@ export abstract class LedgerService {
       [productId]
     );
     return row?.price ?? null;
+  }
+
+  /** The most recent entries for one product, newest first — powers the history panel on the entry screens. */
+  async recentEntriesFor(productId: number, limit = 5): Promise<ProductEntry[]> {
+    return this.db.getAllAsync<ProductEntry>(
+      `SELECT id, date, time, quantity, price FROM ${this.table}
+       WHERE product_id = ? ORDER BY date DESC, time DESC LIMIT ?`,
+      [productId, limit]
+    );
   }
 
   async lastActivityFor(productId: number): Promise<{ date: string; time: string } | null> {
@@ -125,30 +134,75 @@ export abstract class LedgerService {
 
   /** Every individual record on one date, product names joined in — the deepest drill-down level. */
   async recordsForDate(date: string): Promise<LedgerRecord[]> {
-    const rows = await this.db.getAllAsync<{
-      id: number;
-      product_id: number;
-      product_name: string;
-      quantity: number;
-      price: number;
-      total_price: number;
-      time: string;
-    }>(
-      `SELECT t.id, t.product_id, p.name as product_name, t.quantity, t.price, t.total_price, t.time
+    const rows = await this.db.getAllAsync<LedgerRow>(
+      `SELECT t.id, t.product_id, p.name as product_name, t.quantity, t.price, t.total_price, t.date, t.time
        FROM ${this.table} t
        JOIN products p ON p.id = t.product_id
        WHERE t.date = ?
        ORDER BY t.time DESC`,
       [date]
     );
-    return rows.map((r) => ({
-      id: r.id,
-      productId: r.product_id,
-      productName: r.product_name,
-      quantity: r.quantity,
-      price: r.price,
-      totalPrice: r.total_price,
-      time: r.time,
-    }));
+    return rows.map(toLedgerRecord);
   }
+
+  /**
+   * Records in `range` whose product name contains `term` (case-insensitive), newest first, capped at `limit`
+   * rows so a very common term can't flood the UI. Use `searchTotals` for the true count and sums.
+   */
+  async searchRecords(range: DateRange, term: string, limit = SEARCH_RESULT_LIMIT): Promise<LedgerRecord[]> {
+    const rows = await this.db.getAllAsync<LedgerRow>(
+      `SELECT t.id, t.product_id, p.name as product_name, t.quantity, t.price, t.total_price, t.date, t.time
+       FROM ${this.table} t
+       JOIN products p ON p.id = t.product_id
+       WHERE t.date >= ? AND t.date <= ? AND p.name LIKE ? ESCAPE '\\'
+       ORDER BY t.date DESC, t.time DESC
+       LIMIT ?`,
+      [range.start, range.end, likePattern(term), limit]
+    );
+    return rows.map(toLedgerRecord);
+  }
+
+  /** Match count and summed units/amount for the same filter as `searchRecords`, ignoring its row cap. */
+  async searchTotals(range: DateRange, term: string): Promise<SearchTotals> {
+    const row = await this.db.getFirstAsync<{ count: number; qty: number | null; amount: number | null }>(
+      `SELECT COUNT(*) as count, SUM(t.quantity) as qty, SUM(t.total_price) as amount
+       FROM ${this.table} t
+       JOIN products p ON p.id = t.product_id
+       WHERE t.date >= ? AND t.date <= ? AND p.name LIKE ? ESCAPE '\\'`,
+      [range.start, range.end, likePattern(term)]
+    );
+    return { count: row?.count ?? 0, qty: row?.qty ?? 0, amount: row?.amount ?? 0 };
+  }
+}
+
+/** Max rows `searchRecords` returns by default. */
+export const SEARCH_RESULT_LIMIT = 200;
+
+/** `%term%` for a LIKE ... ESCAPE '\' clause, with `%`, `_` and `\` in the term escaped so they match literally. */
+function likePattern(term: string): string {
+  return `%${term.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+interface LedgerRow {
+  id: number;
+  product_id: number;
+  product_name: string;
+  quantity: number;
+  price: number;
+  total_price: number;
+  date: string;
+  time: string;
+}
+
+function toLedgerRecord(r: LedgerRow): LedgerRecord {
+  return {
+    id: r.id,
+    productId: r.product_id,
+    productName: r.product_name,
+    quantity: r.quantity,
+    price: r.price,
+    totalPrice: r.total_price,
+    date: r.date,
+    time: r.time,
+  };
 }

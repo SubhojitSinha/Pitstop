@@ -6,6 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useSaleService, usePurchaseService } from '@/hooks/useServices';
 import { DrillRow } from '@/components/DrillRow';
+import { SearchInput } from '@/components/SearchInput';
+import { LedgerSearchResults } from '@/components/LedgerSearchResults';
+import { useLedgerSearch } from '@/hooks/useLedgerSearch';
 import { formatCurrency } from '@/lib/format';
 import { parseISODate } from '@/lib/periods';
 import type { DayTotal } from '@/db/models/Report';
@@ -25,6 +28,8 @@ export default function DaysDrillScreen() {
   const accent = tab === 'purchase' ? colors.purchase : colors.sale;
 
   const [days, setDays] = useState<DayTotal[]>([]);
+  const [term, setTerm] = useState('');
+  const search = useLedgerSearch(service, { start, end }, term);
 
   useFocusEffect(
     useCallback(() => {
@@ -32,8 +37,9 @@ export default function DaysDrillScreen() {
     }, [service, start, end])
   );
 
-  const totalQty = days.reduce((sum, d) => sum + d.qty, 0);
-  const totalAmount = days.reduce((sum, d) => sum + d.amount, 0);
+  // While searching, the summary reflects the true totals of the matching entries (not just the rows shown).
+  const totalQty = search ? (search.totals?.qty ?? 0) : days.reduce((sum, d) => sum + d.qty, 0);
+  const totalAmount = search ? (search.totals?.amount ?? 0) : days.reduce((sum, d) => sum + d.amount, 0);
   // Purchases are rare and bulk, so zero-activity days are noise here — sales keeps every day, since a
   // quiet sales day is itself meaningful signal.
   const visibleDays = tab === 'purchase' ? days.filter((d) => d.qty !== 0 || d.amount !== 0) : days;
@@ -54,15 +60,33 @@ export default function DaysDrillScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: spacing.xl, gap: spacing.md }}>
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.xl, gap: spacing.md }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
         <View
-          style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card }]}
+          style={[
+            styles.summaryCard,
+            { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card },
+            search?.loading && { opacity: 0.5 },
+          ]}
         >
           <Text style={{ color: accent, fontSize: 22, fontWeight: '700' }}>{formatCurrency(totalAmount)}</Text>
-          <Text style={{ color: colors.inkSoft, fontSize: 12, marginTop: 2 }}>{totalQty} units total</Text>
+          <Text style={{ color: colors.inkSoft, fontSize: 12, marginTop: 2 }}>
+            {totalQty} units {search ? `matching “${term.trim()}”` : 'total'}
+          </Text>
         </View>
 
-        {visibleDays.length > 0 ? (
+        <SearchInput value={term} onChangeText={setTerm} />
+
+        {search ? (
+          <LedgerSearchResults
+            search={search}
+            onOpenDay={(date) => router.push({ pathname: '/report/day', params: { tab, date } })}
+            emptyText={`No ${tab === 'purchase' ? 'purchases' : 'sales'} match “${term.trim()}” in this range.`}
+          />
+        ) : visibleDays.length > 0 ? (
           <View
             style={[styles.table, { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radius.card }]}
           >

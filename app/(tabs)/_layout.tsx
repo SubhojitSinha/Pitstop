@@ -22,7 +22,7 @@ export default function TabsLayout() {
         options={{
           title: 'Home',
           tabBarActiveTintColor: colors.ink,
-          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -30,7 +30,7 @@ export default function TabsLayout() {
         options={{
           title: 'Sale',
           tabBarActiveTintColor: colors.sale,
-          tabBarIcon: ({ color, size }) => <Ionicons name="cart-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="cart-outline" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -38,7 +38,7 @@ export default function TabsLayout() {
         options={{
           title: 'Purchase',
           tabBarActiveTintColor: colors.purchase,
-          tabBarIcon: ({ color, size }) => <Ionicons name="cube-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="cube-outline" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -46,7 +46,7 @@ export default function TabsLayout() {
         options={{
           title: 'Products',
           tabBarActiveTintColor: colors.ink,
-          tabBarIcon: ({ color, size }) => <Ionicons name="list-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="list-outline" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -55,7 +55,7 @@ export default function TabsLayout() {
           title: 'Reports',
           tabBarActiveTintColor: colors.ink,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bar-chart-outline" size={size} color={color} />
+            <Ionicons name="bar-chart-outline" size={size} color={color as string} />
           ),
         }}
       />

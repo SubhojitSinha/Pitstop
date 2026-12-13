@@ -44,24 +44,31 @@ function RootLayoutInner() {
     );
   }
 
-  if (locked) {
-    return (
-      <SafeAreaProvider>
-        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        <LockScreen />
-      </SafeAreaProvider>
-    );
-  }
-
+  // The navigator stays mounted while locked so an in-progress sale/purchase cart and the current screen survive a
+  // lock; the lock screen is an opaque overlay on top, and the content underneath is blocked from touches and
+  // screen readers.
   return (
     <SafeAreaProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }} />
+      <View
+        style={styles.fill}
+        pointerEvents={locked ? 'none' : 'auto'}
+        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={locked}
+      >
+        <Stack screenOptions={{ headerShown: false }} />
+      </View>
+      {locked ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]}>
+          <LockScreen />
+        </View>
+      ) : null}
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',

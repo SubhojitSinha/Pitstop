@@ -209,7 +209,7 @@ export class DataExchangeService {
     const file = new File(Paths.cache, filename);
     if (file.exists) file.delete();
     file.create();
-    file.write(bytes);
+    await file.write(bytes);
     return file;
   }
 

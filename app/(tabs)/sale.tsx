@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useProductService, useSaleService } from '@/hooks/useServices';
 import { Stepper } from '@/components/Stepper';
+import { ProductHistory } from '@/components/ProductHistory';
 import { InlineDatePicker } from '@/components/InlineDatePicker';
 import { formatCurrency } from '@/lib/format';
 import { nowTimeString } from '@/lib/datetime';
@@ -205,6 +206,11 @@ export default function SaleScreen() {
                   </View>
                 </View>
               </View>
+
+              <ProductHistory
+                productId={line.product.id}
+                onPickPrice={(p) => updatePrice(line.key, String(p))}
+              />
 
               <View style={[styles.lineTotalRow, { borderTopColor: colors.line }]}>
                 <Text style={{ color: colors.inkSoft, fontSize: 12 }}>Line total</Text>
