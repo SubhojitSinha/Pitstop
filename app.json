@@ -36,6 +36,7 @@
       "expo-file-system",
       "expo-document-picker",
       "expo-secure-store",
+      "./plugins/withReleaseSigning",
       [
         "expo-local-authentication",
         {
